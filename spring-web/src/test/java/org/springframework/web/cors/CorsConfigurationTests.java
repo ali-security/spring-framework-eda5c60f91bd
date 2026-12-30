@@ -21,6 +21,7 @@ import java.util.Arrays;
 import java.util.Collections;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 import org.springframework.http.HttpMethod;
 
@@ -389,6 +390,22 @@ class CorsConfigurationTests {
 
 		config.setAllowedOriginPatterns(Collections.singletonList("https://*.specific.port.com:[8080,8081]"));
 		assertThat(config.checkOrigin("https://example.specific.port.com:1234")).isNull();
+
+		config.setAllowedOriginPatterns(Collections.singletonList("https://*.port.domain.com:[*]"));
+		assertThat(config.checkOrigin("https://example.port.domain.com:")).isNull();
+		assertThat(config.checkOrigin("https://example.port.domain.com:abc")).isNull();
+	}
+
+	@Test
+	@Timeout(value = 5, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+	void checkOriginPatternWithManyWildcardsWithoutBacktracking() {
+		CorsConfiguration config = new CorsConfiguration();
+		config.addAllowedOriginPattern("https://" + "*a".repeat(20) + "*b.com:[*]");
+		String origin = "https://" + "a".repeat(100) + ".org";
+		assertThat(config.checkOrigin(origin)).isNull();
+		assertThat(config.checkOrigin(origin + ":8080")).isNull();
+		assertThat(config.checkOrigin("https://" + "a".repeat(100) + "b.com:8080"))
+				.isEqualTo("https://" + "a".repeat(100) + "b.com:8080");
 	}
 
 	@Test
